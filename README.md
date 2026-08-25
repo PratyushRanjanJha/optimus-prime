@@ -1,320 +1,181 @@
 # Transformer from Scratch
 
-![Transformer Architecture](./docs/images/transformer.png)
+A PyTorch implementation of the encoder-decoder Transformer architecture from *Attention Is All You Need* (Vaswani et al., 2017).
 
-A complete PyTorch implementation of the Transformer architecture from the groundbreaking paper ["Attention Is All You Need"](https://arxiv.org/abs/1706.03762). This implementation includes advanced features like padding masks for variable-length sequences and comprehensive testing.
+This project was built to understand how the Transformer works at the implementation level rather than treating the architecture as a black box. The code follows the main mathematical operations of the original architecture, including multi-head attention, masking, encoder-decoder cross-attention, residual connections, and feed-forward layers.
 
-## 🚀 Features
+## What is implemented
 
-- ✅ **Complete Transformer Architecture**: Encoder-decoder model with multi-head self-attention
-- ✅ **Padding Mask Support**: Handles variable-length sequences efficiently  
-- ✅ **Proper Cross-Attention**: Correctly implemented decoder with separate self and cross-attention layers
-- ✅ **Training Ready**: Compatible with PyTorch's `CrossEntropyLoss` and standard training loops
-- ✅ **Device Agnostic**: Supports both CPU and GPU training
-- ✅ **Comprehensive Testing**: Full test suite covering all functionality
-- ✅ **Production Ready**: Clean, documented code following best practices
+- Token embeddings
+- Sinusoidal positional encoding
+- Scaled dot-product attention
+- Multi-head attention
+- Padding masks
+- Causal masking for decoder self-attention
+- Encoder self-attention
+- Decoder masked self-attention
+- Decoder cross-attention
+- Position-wise feed-forward networks
+- Residual connections and layer normalization
+- Complete encoder-decoder Transformer
+- Basic tests for the implementation
 
-## 📦 Installation
+## Architecture
 
-This project uses modern Python dependency management with `uv` and `pyproject.toml`.
+The model is organized as:
 
-### Option 1: Using uv (Recommended)
-```bash
-# Clone the repository
-git clone https://github.com/yourusername/Transformer-from-scratch.git
-cd Transformer-from-scratch
-
-# Install dependencies with uv
-uv sync
+```text
+Input tokens
+     |
+     v
+Embedding + Positional Encoding
+     |
+     v
+Encoder
+  ├── Multi-Head Self-Attention
+  ├── Residual Connection + LayerNorm
+  ├── Feed-Forward Network
+  └── Residual Connection + LayerNorm
+     |
+     | encoder output
+     v
+Decoder
+  ├── Masked Multi-Head Self-Attention
+  ├── Residual Connection + LayerNorm
+  ├── Cross-Attention with encoder output
+  ├── Residual Connection + LayerNorm
+  ├── Feed-Forward Network
+  └── Residual Connection + LayerNorm
+     |
+     v
+Linear Projection
+     |
+     v
+Output logits
 ```
 
-### Option 2: Using pip
-```bash
-# Clone the repository  
-git clone https://github.com/yourusername/Transformer-from-scratch.git
-cd Transformer-from-scratch
+The default model configuration uses 6 encoder blocks, 6 decoder blocks, 8 attention heads, and an embedding dimension of 512.
 
-# Install dependencies
-pip install torch torchvision torchaudio
+## The main idea: attention
+
+The central operation is scaled dot-product attention:
+
+$$
+\mathrm{Attention}(Q,K,V)=
+\mathrm{softmax}\left(\frac{QK^T}{\sqrt{d_k}}\right)V
+$$
+
+The implementation explicitly constructs the query, key, and value projections, splits them into multiple heads, applies the appropriate masks, computes attention weights, and combines the value vectors.
+
+The decoder uses two different attention mechanisms:
+
+1. **Masked self-attention** — the decoder can only attend to the current and previous tokens.
+2. **Cross-attention** — the decoder uses its current representation as the query and attends to the encoder output through the keys and values.
+
+## Repository structure
+
+```text
+src/
+├── attention.py      # Multi-head attention
+├── embed.py          # Embedding and positional encoding
+├── encoder.py        # Encoder and encoder blocks
+├── decoder.py        # Decoder and decoder blocks
+├── transformer.py    # Complete Transformer model
+├── utils.py          # Utility functions
+└── test.py           # Tests
+
+docs/
+├── images/           # Supporting diagrams
+└── Attention.pdf     # Attention reference material
+
+requirements.txt
+pyproject.toml
+README.md
 ```
 
-## 🎯 Quick Start
+## Running the code
 
-### Basic Usage
+Clone the repository:
+
+```bash
+git clone https://github.com/PratyushRanjanJha/scratch-transformer.git
+cd scratch-transformer
+```
+
+Install the dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+Run the tests:
+
+```bash
+python src/test.py
+```
+
+## Example
+
+A Transformer can be instantiated directly from `src/transformer.py`:
 
 ```python
 import torch
 from src.transformer import Transformer
 
-# Initialize transformer
 model = Transformer(
     embed_dim=512,
     src_vocab_size=10000,
-    target_vocab_size=10000, 
+    target_vocab_size=10000,
     seq_len=100,
     num_blocks=6,
     expansion_factor=4,
     heads=8,
     dropout=0.1,
-    pad_token_id=0  # Important: specify your padding token
-)
-
-# Prepare sequences (0 = padding token)
-source = torch.tensor([[1, 2, 3, 4, 0, 0]])  # "hello world" + padding
-target = torch.tensor([[5, 6, 7, 0, 0, 0]])  # "bonjour monde" + padding
-
-# Forward pass - handles masking automatically
-logits = model(source, target)
-print(f"Output shape: {logits.shape}")  # (1, 6, 10000)
-```
-
-### Training Example
-
-```python
-import torch
-import torch.nn as nn
-from src.transformer import Transformer
-
-# Model setup
-model = Transformer(
-    embed_dim=512,
-    src_vocab_size=5000,
-    target_vocab_size=5000,
-    seq_len=50,
     pad_token_id=0
 )
 
-# Loss function - ignores padding tokens
-criterion = nn.CrossEntropyLoss(ignore_index=0)
-optimizer = torch.optim.Adam(model.parameters(), lr=0.0001)
+source = torch.tensor([[1, 2, 3, 4, 0, 0]])
+target = torch.tensor([[5, 6, 7, 0, 0, 0]])
 
-# Training step
-def train_step(source, target_input, target_output):
-    optimizer.zero_grad()
-    
-    # Forward pass
-    logits = model(source, target_input)
-    
-    # Compute loss
-    loss = criterion(
-        logits.view(-1, logits.size(-1)), 
-        target_output.view(-1)
-    )
-    
-    # Backward pass
-    loss.backward()
-    optimizer.step()
-    
-    return loss.item()
-
-# Example batch
-source = torch.randint(1, 5000, (32, 20))      # Batch of source sequences
-target_in = torch.randint(1, 5000, (32, 25))   # Decoder input
-target_out = torch.randint(1, 5000, (32, 25))  # Expected output
-
-loss = train_step(source, target_in, target_out)
-print(f"Training loss: {loss:.4f}")
+logits = model(source, target)
+print(logits.shape)
 ```
 
-## 🧪 Testing
+The output has shape:
 
-Run the comprehensive test suite:
-
-```bash
-# Run all tests
-python src/test.py
-
-# Expected output:
-# ============================================================
-# TEST 1: Basic Transformer Functionality  
-# ✅ Basic functionality test PASSED!
-# 
-# TEST 2: Padding Mask Functionality
-# ✅ Padding mask test PASSED!
-# 
-# ... (more tests)
-# 
-# 🎉 ALL TESTS PASSED! Your transformer is ready to use!
+```text
+(batch_size, target_sequence_length, target_vocab_size)
 ```
 
-The test suite covers:
-- Basic transformer functionality
-- Padding mask behavior with variable-length sequences
-- Device compatibility (CPU/GPU)
-- Training compatibility with CrossEntropyLoss
-- Attention pattern verification
+## What I wanted to understand
 
-## 🏗️ Architecture Overview
+The main purpose of this project was to connect the mathematics of a Transformer to an actual PyTorch implementation.
 
-### Core Components
+In particular, the implementation makes it possible to trace the flow from
 
-```
-Transformer
-├── Encoder (Stack of 6 EncoderBlocks)
-│   ├── Multi-Head Self-Attention
-│   ├── Feed-Forward Network  
-│   ├── Residual Connections
-│   └── Layer Normalization
-│
-├── Decoder (Stack of 6 DecoderBlocks)  
-│   ├── Masked Multi-Head Self-Attention
-│   ├── Multi-Head Cross-Attention
-│   ├── Feed-Forward Network
-│   ├── Residual Connections
-│   └── Layer Normalization
-│
-├── Input Embedding + Positional Encoding
-└── Output Linear Layer
+```text
+input tokens
+    ↓
+embeddings
+    ↓
+Q, K, V projections
+    ↓
+attention scores
+    ↓
+softmax attention weights
+    ↓
+weighted value vectors
+    ↓
+encoder / decoder blocks
+    ↓
+output logits
 ```
 
-### Key Features
+This makes the repository useful as a reference while studying the original Transformer architecture and as a base for further experiments.
 
-#### 1. **Padding Masks**
-Automatically handles variable-length sequences:
-```python
-# Source mask: prevents attention to padding tokens
-src_mask = (source != pad_token_id)  # Shape: (batch, 1, 1, src_len)
+## References
 
-# Target mask: combines causal + padding masks  
-trg_mask = causal_mask & padding_mask  # Shape: (batch, 1, trg_len, trg_len)
-```
-
-#### 2. **Proper Decoder Architecture**
-Separate self-attention and cross-attention layers:
-```python
-# Self-attention: decoder attends to itself (with causal mask)
-self_attn_out = self_attention(decoder_input, decoder_input, decoder_input, trg_mask)
-
-# Cross-attention: decoder attends to encoder output
-cross_attn_out = cross_attention(encoder_output, decoder_input, encoder_output, src_mask)
-```
-
-## 📁 Code Structure
-
-```
-src/
-├── transformer.py     # Main Transformer class with padding mask support
-├── encoder.py        # Encoder and EncoderBlock classes
-├── decoder.py        # Decoder and DecoderBlock classes  
-├── attention.py      # Multi-Head Attention implementation
-├── embed.py          # Embedding and Positional Encoding
-├── utils.py          # Utility functions (replicate)
-└── test.py           # Comprehensive test suite
-
-docs/
-├── images/           # Architecture diagrams
-└── Attention.pdf     # Reference materials
-```
-
-## 🎓 Educational Value
-
-This implementation is designed for learning and includes:
-
-### **Detailed Documentation**
-Every component is thoroughly documented with:
-- Clear docstrings explaining parameters and shapes
-- Inline comments describing the mathematical operations
-- Shape annotations throughout the code
-
-### **Progressive Complexity**
-- Start with basic components (embedding, attention)
-- Build up to complete encoder/decoder blocks
-- Combine into full transformer architecture
-
-### **Real-World Considerations**
-- Padding mask implementation for variable sequences
-- Proper device handling (CPU/GPU)
-- Training compatibility with standard PyTorch workflows
-- Memory-efficient operations
-
-## 🚀 Advanced Usage
-
-### Custom Configurations
-
-```python
-# Smaller model for experimentation
-small_model = Transformer(
-    embed_dim=256,
-    src_vocab_size=1000,
-    target_vocab_size=1000,
-    seq_len=32,
-    num_blocks=3,
-    heads=4
-)
-
-# Larger model for serious applications
-large_model = Transformer(
-    embed_dim=768,
-    src_vocab_size=50000,
-    target_vocab_size=50000,
-    seq_len=512,
-    num_blocks=12,
-    heads=12
-)
-```
-
-### Inference Example
-
-```python
-# Greedy decoding example
-def generate_translation(model, source_tokens, max_length=50):
-    model.eval()
-    
-    # Start with start-of-sequence token
-    target_tokens = [1]  # Assuming 1 is SOS token
-    
-    for _ in range(max_length):
-        target_tensor = torch.tensor([target_tokens]).long()
-        
-        with torch.no_grad():
-            logits = model(source_tokens, target_tensor)
-            next_token = logits[0, -1].argmax().item()
-            
-        target_tokens.append(next_token)
-        
-        if next_token == 2:  # Assuming 2 is EOS token
-            break
-            
-    return target_tokens
-
-# Usage
-source = torch.tensor([[3, 15, 42, 8, 1]])  # Some source sequence
-translation = generate_translation(model, source)
-print(f"Translation: {translation}")
-```
-
-## 📚 References
-
-If you are interested in learning more about the Transformer architecture, I recommend the following resources:
-
-- [Attention Is All You Need](https://arxiv.org/abs/1706.03762) paper.
-- [The Illustrated Transformer by Jay Alammar](http://jalammar.github.io/illustrated-transformer/) by Jay Alammar.
-- [Pytorch Transformers from Scratch](https://www.youtube.com/watch?v=U0s0f995w14&t=729s) by Aladdin Persson.
-- [The Annotated Transformer](http://nlp.seas.harvard.edu/annotated-transformer/) by Sasha Rush.
-- [Understanding and Coding the Self-Attention Mechanism of Large Language Models From Scratch](https://sebastianraschka.com/blog/2023/self-attention-from-scratch.html) by Sebastian Raschka.
-- [TRANSFORMERS FROM SCRATCH](https://peterbloem.nl/blog/transformers) by Peter Bloem.
-
-## 🤝 Contributing
-
-Contributions are welcome! Areas for improvement:
-- Beam search decoding
-- Different positional encoding schemes  
-- Optimization techniques (gradient clipping, learning rate scheduling)
-- Additional test cases
-- Performance benchmarks
-
-## 📄 License
-
-This project is open source and available under the MIT License.
-
-## 🙏 Acknowledgments
-
-- Vaswani et al. for the original Transformer paper
-- The PyTorch team for the excellent framework
-- The open-source community for educational resources
-
----
-
-**Built with ❤️ for learning and understanding Transformers**
-
-
+- Vaswani et al., [Attention Is All You Need](https://arxiv.org/abs/1706.03762)
+- Jay Alammar, [The Illustrated Transformer](https://jalammar.github.io/illustrated-transformer/)
+- Sasha Rush, [The Annotated Transformer](http://nlp.seas.harvard.edu/annotated-transformer/)
+- Sebastian Raschka, [Understanding and Coding the Self-Attention Mechanism](https://sebastianraschka.com/blog/2023/self-attention-from-scratch.html)
